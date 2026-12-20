@@ -1,1 +1,1 @@
-# simple-esp32-smart-home-mqtt
+# Simple-ESP32-Smart-Home-MQTT
