@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Home Hub</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+    .container { max-width: 420px; margin: auto; }
+    h1 { text-align: center; font-size: 1.4rem; margin-bottom: 5px; }
+    .badge { text-align: center; font-size: 0.85rem; margin-bottom: 20px; color: #94a3b8; }
+    .dot { height: 10px; width: 10px; border-radius: 50%; display: inline-block; background: #ef4444; margin-right: 6px; }
+    .connected .dot { background: #22c55e; }
+    .card { background: #1e293b; border-radius: 16px; padding: 18px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-weight: 600; font-size: 1.05rem; }
+    .status-pill { background: #334155; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; }
+    .alert-banner { background: #dc2626; color: white; text-align: center; padding: 12px; border-radius: 12px; font-weight: bold; margin-bottom: 16px; display: none; animation: blink 0.6s infinite alternate; }
+    @keyframes blink { from { opacity: 1; } to { opacity: 0.4; } }
+    .btn-row { display: flex; gap: 10px; }
+    button { flex: 1; padding: 12px; border: none; border-radius: 10px; font-weight: 600; font-size: 0.95rem; cursor: pointer; background: #334155; color: #f8fafc; transition: 0.15s; }
+    button:active { transform: scale(0.96); }
+    .btn-green { background: #16a34a; }
+    .btn-red { background: #dc2626; }
+    .btn-blue { background: #2563eb; }
+    .temp-display { font-size: 2.2rem; font-weight: 700; text-align: center; color: #38bdf8; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🏠 Smart Home Control</h1>
+  <div id="connStatus" class="badge"><span class="dot"></span>Connecting to Broker...</div>
+
+  <div id="intruderBanner" class="alert-banner">🚨 INTRUDER MOTION DETECTED! 🚨</div>
+
+  <div class="card">
+    <div class="card-header"><span>🌡️ Room Temperature</span></div>
+    <div class="temp-display" id="tempVal">-- °C</div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span>🔐 Front Door Lock</span>
+      <span class="status-pill" id="doorStatus">LOCKED</span>
+    </div>
+    <div class="btn-row">
+      <button class="btn-green" onclick="sendCmd('door/cmd', 'UNLOCK', true)">Unlock</button>
+      <button class="btn-red" onclick="sendCmd('door/cmd', 'LOCK', true)">Lock & Arm</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span>💡 Room Light</span>
+      <span class="status-pill" id="lightStatus">OFF</span>
+    </div>
+    <div class="btn-row">
+      <button class="btn-green" onclick="sendCmd('light/cmd', 'ON')">ON</button>
+      <button class="btn-red" onclick="sendCmd('light/cmd', 'OFF')">OFF</button>
+      <button class="btn-blue" onclick="sendCmd('light/cmd', 'AUTO')">Auto (PIR)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span>❄️ AC / Cooling Fan</span>
+      <span class="status-pill" id="fanStatus">OFF</span>
+    </div>
+    <div class="btn-row">
+      <button class="btn-green" onclick="sendCmd('fan/cmd', 'ON')">ON</button>
+      <button class="btn-red" onclick="sendCmd('fan/cmd', 'OFF')">OFF</button>
+      <button class="btn-blue" onclick="sendCmd('fan/cmd', 'AUTO')">Auto (>30°C)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Pure Native WebSocket MQTT 3.1.1 Client (Zero external libraries/CDNs required!)
+  const PREFIX = "ekv_demo_2026_7741/";
+  const statusEl = document.getElementById("connStatus");
+  let ws = null;
+  let pingTimer = null;
+  let pktId = 1;
+
+  function encStr(s) {
+    const b = new TextEncoder().encode(s);
+    return [b.length >> 8, b.length & 0xff, ...b];
+  }
+
+  function encLen(len) {
+    const out = [];
+    do {
+      let d = len % 128;
+      len = Math.floor(len / 128);
+      if (len > 0) d |= 128;
+      out.push(d);
+    } while (len > 0);
+    return out;
+  }
+
+  function connectMqtt() {
+    statusEl.classList.remove("connected");
+    statusEl.innerHTML = '<span class="dot"></span>Connecting to Broker...';
+    ws = new WebSocket("wss://broker.emqx.io:8084/mqtt", "mqtt");
+    ws.binaryType = "arraybuffer";
+
+    ws.onopen = () => {
+      const cid = "Phone_" + Math.floor(Math.random() * 100000);
+      const payload = [0x00, 0x04, 77, 81, 84, 84, 0x04, 0x02, 0x00, 30, ...encStr(cid)];
+      ws.send(new Uint8Array([0x10, ...encLen(payload.length), ...payload]));
+    };
+
+    ws.onmessage = (e) => {
+      const data = new Uint8Array(e.data);
+      const type = data[0] >> 4;
+
+      if (type === 2) { // CONNACK
+        statusEl.classList.add("connected");
+        statusEl.innerHTML = '<span class="dot"></span>Connected Live';
+        subscribeTopic(PREFIX + "room/sensors");
+        subscribeTopic(PREFIX + "room/alarm");
+        clearInterval(pingTimer);
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === 1) ws.send(new Uint8Array([0xC0, 0x00]));
+        }, 20000);
+      } else if (type === 3) { // PUBLISH
+        let idx = 1, mult = 1, remLen = 0, b;
+        do { b = data[idx++]; remLen += (b & 127) * mult; mult *= 128; } while (b & 128);
+        const tLen = (data[idx] << 8) | data[idx + 1];
+        idx += 2;
+        const topic = new TextDecoder().decode(data.slice(idx, idx + tLen));
+        idx += tLen;
+        if (data[0] & 0x06) idx += 2; // Skip packet ID if QoS > 0
+        const msg = new TextDecoder().decode(data.slice(idx));
+        handleMessage(topic, msg);
+      }
+    };
+
+    ws.onclose = () => {
+      statusEl.classList.remove("connected");
+      statusEl.innerHTML = '<span class="dot"></span>Reconnecting...';
+      clearInterval(pingTimer);
+      setTimeout(connectMqtt, 2000);
+    };
+  }
+
+  function subscribeTopic(topic) {
+    const id = pktId++;
+    const payload = [id >> 8, id & 0xff, ...encStr(topic), 0x00];
+    ws.send(new Uint8Array([0x82, ...encLen(payload.length), ...payload]));
+  }
+
+  function sendCmd(subtopic, value, retain = false) {
+    if (!ws || ws.readyState !== 1) return;
+    const header = 0x30 | (retain ? 0x01 : 0x00);
+    const valBytes = new TextEncoder().encode(value);
+    const payload = [...encStr(PREFIX + subtopic), ...valBytes];
+    ws.send(new Uint8Array([header, ...encLen(payload.length), ...payload]));
+  }
+
+  function handleMessage(topic, msg) {
+    if (topic === PREFIX + "room/sensors") {
+      const [temp, light, fan, door] = msg.split(",");
+      if (temp) document.getElementById("tempVal").innerText = temp + " °C";
+      if (light) document.getElementById("lightStatus").innerText = light;
+      if (fan) document.getElementById("fanStatus").innerText = fan;
+      if (door) document.getElementById("doorStatus").innerText = door;
+    } else if (topic === PREFIX + "room/alarm") {
+      document.getElementById("intruderBanner").style.display = (msg === "INTRUDER") ? "block" : "none";
+    }
+  }
+
+  connectMqtt();
+</script>
+</body>
+</html>
