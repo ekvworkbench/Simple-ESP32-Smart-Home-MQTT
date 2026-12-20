@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "author": "Anonymous maker",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 86.4, "left": -62.36, "attrs": {} },
+    {
+      "type": "board-ssd1306",
+      "id": "oled1",
+      "top": -64.06,
+      "left": 115.43,
+      "attrs": { "i2cAddress": "0x3c" }
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht1",
+      "top": -28.5,
+      "left": -168.6,
+      "attrs": { "temperature": "45.8" }
+    },
+    { "type": "wokwi-pir-motion-sensor", "id": "pir1", "top": 32.8, "left": -304.98, "attrs": {} },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": 296.4,
+      "left": 208.2,
+      "rotate": 90,
+      "attrs": { "color": "blue" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 263.15,
+      "left": 134.4,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 320.75,
+      "left": 134.4,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led2",
+      "top": 239.2,
+      "left": 203,
+      "rotate": 90,
+      "attrs": { "color": "yellow" }
+    },
+    { "type": "wokwi-servo", "id": "servo1", "top": 113.2, "left": 182.4, "attrs": {} }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp:GND.2", "oled1:GND", "black", [ "v-192", "h115.2" ] ],
+    [ "oled1:VCC", "esp:3V3", "red", [ "v-28.8", "h-239.85", "v201.6" ] ],
+    [ "esp:22", "oled1:SCL", "green", [ "h9.6", "v-230.4", "h124.8" ] ],
+    [ "esp:21", "oled1:SDA", "#8f4814", [ "h19.2", "v-268.8", "h124.8" ] ],
+    [ "dht1:GND", "esp:GND.1", "black", [ "v124.8" ] ],
+    [ "dht1:VCC", "esp:3V3", "orange", [ "v19.2" ] ],
+    [ "esp:15", "dht1:SDA", "green", [ "v0", "h19.2", "v67.2", "h-163.2", "v-192", "h-38.4" ] ],
+    [ "pir1:GND", "esp:GND.1", "gray", [ "v19.2", "h153.34", "v86.4", "h19.2", "v9.6" ] ],
+    [ "esp:5V", "pir1:VCC", "red", [ "h-76.65", "v-124.8", "h-134.4" ] ],
+    [ "esp:13", "pir1:OUT", "orange", [ "h-86.25", "v-9.6", "v-67.2", "h-115.06" ] ],
+    [ "led1:A", "r2:2", "green", [ "h0" ] ],
+    [ "r2:1", "esp:18", "gray", [ "v0", "h-48", "v-134.4" ] ],
+    [ "led1:C", "esp:GND.3", "violet", [ "h-115.2", "v-143.6" ] ],
+    [ "led2:A", "r1:2", "green", [ "h0" ] ],
+    [ "r1:1", "esp:19", "green", [ "v0", "h-28.8", "v-86.4" ] ],
+    [ "led2:C", "esp:GND.3", "purple", [ "h-90.8", "v0", "h0", "v-86.4" ] ],
+    [ "servo1:GND", "esp:GND.2", "black", [ "h-19.2", "v-48" ] ],
+    [
+      "servo1:V+",
+      "esp:5V",
+      "yellow",
+      [ "h-48", "v48.1", "h-67.2", "v124.8", "h-134.4", "v-57.6" ]
+    ],
+    [
+      "esp:14",
+      "servo1:PWM",
+      "cyan",
+      [ "h-95.85", "v134.4", "h268.8", "h144", "v-144", "h-86.4", "v-38.6" ]
+    ]
+  ],
+  "dependencies": {}
+}
